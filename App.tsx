@@ -1,3 +1,4 @@
+import { DiscoverScreen } from "./src/screens/DiscoverScreen";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { SafeAreaView, ScrollView } from "./src/mobile";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -11,7 +12,6 @@ import {
   Text,
   TextInput,
   TouchableOpacity,
-  useWindowDimensions,
   View,
 } from "react-native";
 import { SQLiteProvider, useSQLiteContext } from "expo-sqlite";
@@ -284,21 +284,29 @@ function Nook({ userId }: { userId: string }) {
   const [category, setCategory] = useState("All");
   const [joined, setJoined] = useState<(number | string)[]>([]);
   const [localPlans, setLocalPlans] = useState<Hangout[]>([]);
+  const [plansLoading,setPlansLoading] = useState(true);
+  const [plansError,setPlansError] = useState("");
+  const plansRevision = useRef(0);
   const [profile, setProfile] = useState<LocalProfile | null | undefined>(
     undefined,
   );
   async function refreshPlans() {
     if (!profile?.city) return;
+    const revision = ++plansRevision.current;
+    setPlansLoading(true);
+    setPlansError("");
     try {
       const rows = await listCloudPlans(profile.city);
       const availability = await listPlanAvailability(rows.map((p) => p.id));
+      if (revision !== plansRevision.current) return;
       setLocalPlans(rows.map((p) => ({ id:p.id, emoji:p.trusted_only?"🧳":"✨", category:p.category,
         title:p.title, area:p.area, time:formatPlanTime(p.starts_at), host:"Nook member", spots:availability.get(p.id) ?? 0,
         language:p.language, audience:p.trusted_only?"Trusted members only":"Open plan", safety:0,
         trustedOnly:p.trusted_only, creatorId:p.creator_id })));
     } catch {
-      setLocalPlans([]);
-      Alert.alert("Could not load activities", "Check your connection and try again.");
+      if (revision === plansRevision.current) setPlansError("Could not load activities");
+    } finally {
+      if (revision === plansRevision.current) setPlansLoading(false);
     }
   }
   useEffect(() => {
@@ -316,8 +324,10 @@ function Nook({ userId }: { userId: string }) {
   }, [db, userId]);
   useEffect(() => {
     if (!profile?.city) return;
+    setLocalPlans([]);
     refreshPlans();
-    return watchCloudPlans(() => { refreshPlans(); });
+    const stop = watchCloudPlans(() => { refreshPlans(); });
+    return () => { plansRevision.current += 1; stop(); };
   }, [profile?.city]);
   useEffect(() => {
     let active = true;
@@ -378,14 +388,18 @@ function Nook({ userId }: { userId: string }) {
           }} />
         ) : <>
         {tab === "Discover" && (
-          <Discover
+          <DiscoverScreen
             profile={profile}
             onSelect={setSelectedPlan}
             visible={visible}
             category={category}
             setCategory={setCategory}
             joined={joined}
-            setJoined={setJoined}
+            categories={categories}
+            loading={plansLoading}
+            error={plansError}
+            onRetry={refreshPlans}
+            onCreate={()=>setTab("Create")}
           />
         )}
         {tab === "Communities" && <Groups profile={profile} />}
@@ -423,103 +437,6 @@ function toHangout(p: StoredPlan): Hangout {
     safety: 5.0,
     trustedOnly: !!p.trusted_only,
   };
-}
-
-function Discover({ profile, visible, category, setCategory, joined, setJoined, onSelect }: any) {
-  const { width, fontScale } = useWindowDimensions();
-  const singleColumn = width < 360 || fontScale > 1.2;
-  const palette: Record<string, { bg: string; ink: string; soft: string }> = {
-    Sports: { bg: "#DDF4EA", ink: "#145E4F", soft: "#EFFAF6" },
-    "Women only": { bg: "#F7E5F1", ink: "#813B68", soft: "#FFF5FB" },
-    "New in city": { bg: "#E7EBFF", ink: "#4450A0", soft: "#F4F5FF" },
-    Trips: { bg: "#E8E7FA", ink: "#554A9B", soft: "#F6F5FF" },
-    Food: { bg: "#FFF0D5", ink: "#8A5A10", soft: "#FFF9EE" },
-    Shopping: { bg: "#FCE4DC", ink: "#984D38", soft: "#FFF5F1" },
-  };
-  return (
-    <ScrollView
-      contentContainerStyle={styles.page}
-      showsVerticalScrollIndicator={false}
-    >
-      <View style={styles.header}>
-        <View>
-          <Text style={styles.eyebrow}>{profile.city.toUpperCase()} ▾</Text>
-          <Text style={styles.h1}>What feels good{`\n`}today?</Text>
-        </View>
-        <View style={styles.headerIdentity}>
-          <Image source={require("./assets/icon-v4.png")} style={styles.brandIcon} />
-          <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{profile.name.slice(0, 1).toUpperCase()}</Text>
-          </View>
-        </View>
-      </View>
-      <TouchableOpacity style={styles.storyHero} activeOpacity={0.9} onPress={() => visible[0] && onSelect(visible[0])}>
-        <View style={styles.storyCopy}>
-          <Text style={styles.storyKicker}>NEAR YOU · THIS WEEK</Text>
-          <Text style={styles.storyTitle}>{visible[0]?.title ?? "Make a plan worth leaving home for"}</Text>
-          <Text style={styles.storyMeta}>{visible[0] ? `${visible[0].area}  •  ${visible[0].spots} spots left` : "Create the first activity in your area"}</Text>
-        </View>
-        <View style={styles.storyIcon}><Text style={styles.storyEmoji}>{visible[0]?.emoji ?? "✨"}</Text></View>
-      </TouchableOpacity>
-      <View style={styles.legendRow}>
-        <View style={styles.legendItem}><View style={[styles.legendDot,{backgroundColor:"#2E8B72"}]} /><Text style={styles.legendText}>Open</Text></View>
-        <View style={styles.legendItem}><View style={[styles.legendDot,{backgroundColor:"#E9A23B"}]} /><Text style={styles.legendText}>Few spots</Text></View>
-        <View style={styles.legendItem}><View style={[styles.legendDot,{backgroundColor:"#6057B2"}]} /><Text style={styles.legendText}>Trusted only</Text></View>
-      </View>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chips}
-      >
-        {categories.map((c) => (
-          <TouchableOpacity
-            key={c}
-            onPress={() => setCategory(c)}
-            style={[styles.chip, c === category && styles.chipActive]}
-          >
-            <Text
-              style={[styles.chipText, c === category && styles.chipTextActive]}
-            >
-              {c}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </ScrollView>
-      <View style={styles.sectionRow}>
-        <Text style={styles.sectionTitle}>Happening nearby</Text>
-        <Text style={styles.muted}>{visible.length} activities</Text>
-      </View>
-      {visible.length === 0 && <View style={styles.detailCard}>
-        <Text style={styles.cardTitle}>No activities here yet</Text>
-        <Text style={styles.meta}>Try another category, or create a plan for your area using the Create tab.</Text>
-      </View>}
-      <View style={styles.activityGrid}>
-      {visible.map((h: Hangout) => {
-        const isJoined = joined.includes(h.id);
-        const tone = palette[h.category] ?? { bg: "#E8F2EF", ink: "#247064", soft: "#F5FAF8" };
-        return (
-          <TouchableOpacity key={h.id} activeOpacity={0.88} onPress={() => onSelect(h)} style={[styles.activityTile, singleColumn && { width: "100%" },{backgroundColor:tone.soft}]}>
-            <View style={styles.cardTop}>
-              <View style={[styles.icon,{backgroundColor:tone.bg}]}>
-                <Text style={styles.iconText}>{h.emoji}</Text>
-              </View>
-              <View style={[styles.statusDot,{backgroundColor:h.trustedOnly?"#6057B2":h.spots<=2?"#E9A23B":"#2E8B72"}]} />
-            </View>
-            <Text style={[styles.tileCategory,{color:tone.ink}]}>{h.category.toUpperCase()}</Text>
-            <Text style={styles.tileTitle} numberOfLines={singleColumn ? undefined : 2}>{h.title}</Text>
-            <Text style={styles.tileTime} numberOfLines={1}>{h.time}</Text>
-            <Text style={styles.tileArea} numberOfLines={1}>⌖ {h.area}</Text>
-            <View style={styles.tileFooter}>
-              <Text style={[styles.tileSpots,{color:tone.ink}]}>{isJoined ? "Requested" : `${h.spots} spots`}</Text>
-              <Text style={[styles.tileArrow,{color:tone.ink}]}>→</Text>
-            </View>
-          </TouchableOpacity>
-        );
-      })}
-      </View>
-      <View style={{ height: 24 }} />
-    </ScrollView>
-  );
 }
 
 function CreateHub({ onCreated }: { onCreated: () => Promise<void> }) {
