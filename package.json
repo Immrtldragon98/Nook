@@ -10,7 +10,7 @@
     "ios": "expo run:ios",
     "build:android": "npx eas-cli build --platform android --profile production",
     "build:ios": "npx eas-cli build --platform ios --profile production",
-    "test": "node tests/mobile.test.mjs && node tests/database.test.mjs"
+    "test": "node tests/discover.test.mjs && node tests/mobile.test.mjs && node tests/database.test.mjs"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "2.2.0",
@@ -34,6 +34,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",
     "@types/react": "19.2.14",
+    "react-test-renderer": "19.2.3",
     "typescript": "^5.9.0"
   }
 }
