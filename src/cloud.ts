@@ -1,3 +1,4 @@
+import { publicPlanColumns } from "./data/adapters";
 import { supabase } from "./supabase";
 import type { LocalProfile } from "./database";
 import { clearPlanReminders } from "./notifications";
@@ -25,7 +26,7 @@ export type CloudRequest = {
 export type CloudPlan = {
   id: string; creator_id: string; title: string; category: string; city: string;
   area: string; starts_at: string; language: string; spots: number;
-  trusted_only: boolean; venue_name: string; budget_per_person: number | null;
+  trusted_only: boolean; venue_name?: string; budget_per_person: number | null;
   plan_note: string; created_at: string;
 };
 export type CloudPlanRequest = { plan_id: string; status: string; created_at: string; plan: CloudPlan };
@@ -44,7 +45,7 @@ export type ModerationCase = {
 };
 
 export async function listCloudPlans(city: string, limit = 50) {
-  const { data, error } = await supabase.from("plans").select("*")
+  const { data, error } = await supabase.from("plans").select(publicPlanColumns)
     .eq("city", city).gt("starts_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
   return (data ?? []) as CloudPlan[];
@@ -54,7 +55,7 @@ export async function createCloudPlan(plan: Omit<CloudPlan, "id" | "creator_id" 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Sign in required");
   const { data, error } = await supabase.from("plans")
-    .insert({ ...plan, creator_id: user.id }).select().single();
+    .insert({ ...plan, creator_id: user.id }).select(publicPlanColumns).single();
   if (error) throw error;
   return data as CloudPlan;
 }
@@ -70,7 +71,7 @@ export async function listMyCloudPlanRequests() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Sign in required");
   const { data, error } = await supabase.from("plan_requests")
-    .select("plan_id,status,created_at,plan:plans(*)")
+    .select(`plan_id,status,created_at,plan:plans(${publicPlanColumns})`)
     .eq("user_id", user.id).order("created_at", { ascending: false });
   if (error) throw error;
   return (data ?? []) as unknown as CloudPlanRequest[];
@@ -128,11 +129,11 @@ export async function getCloudPlanHost(creatorId: string) {
 export async function createConnectionQrToken() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Sign in required");
-  const expiresAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-  const { data, error } = await supabase.from("connection_qr_tokens")
-    .insert({ owner_id: user.id, expires_at: expiresAt }).select("id,expires_at").single();
+  const { data, error } = await supabase.rpc("rotate_connection_qr");
   if (error) throw error;
-  return { token: data.id as string, ownerId: user.id, expiresAt: data.expires_at as string };
+  const token = data?.[0];
+  if (!token) throw new Error("Could not generate a QR token. Please retry.");
+  return { token: token.token as string, ownerId: token.owner_id as string, expiresAt: token.expires_at as string };
 }
 
 export async function requestCloudConnection(tokenId: string, addresseeId: string) {

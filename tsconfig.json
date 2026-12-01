@@ -1,5 +1,12 @@
 {
   "extends": "expo/tsconfig.base",
-  "compilerOptions": { "strict": true, "noEmit": true },
-  "exclude": ["supabase/functions/**"]
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true
+  },
+  "exclude": [
+    "supabase/functions/**",
+    "dist",
+    "dist-preview"
+  ]
 }
