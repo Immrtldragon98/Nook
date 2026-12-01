@@ -1,0 +1,48 @@
+export const categories = ['Explore', 'Dine', 'Sports', 'Games', 'Language'] as const;
+export type Category = (typeof categories)[number];
+export type PlanStatus = 'available' | 'requested' | 'accepted' | 'hosting' | 'rejected' | 'cancelled';
+export type Tab = 'Discover' | 'Dine' | 'My Trips' | 'Profile';
+export const neighbourhoods = ['All Bengaluru', 'Indiranagar', 'Koramangala', 'HSR Layout', 'Cubbon Park'] as const;
+export type Plan = {
+  id: string;
+  category: Category;
+  title: string;
+  startsAt: string;
+  neighbourhood: string;
+  languages: string[];
+  split: string;
+  capacity: number;
+  occupied: number;
+  womenOnly: boolean;
+  vegFriendly: boolean;
+  description: string;
+  host: { name: string; verified: boolean; safetyScore: number | null };
+  status: PlanStatus;
+  creatorId: string;
+  dineType: 'coffee' | 'dinner';
+};
+export type NewPlan = {
+  title: string;
+  category: Category;
+  neighbourhood: string;
+  startsAt: string;
+  capacity: number;
+  languages: string[];
+  split: string;
+  womenOnly: boolean;
+  description: string;
+  vegFriendly: boolean;
+  dineType: 'coffee' | 'dinner';
+};
+export type MemberProfile = {
+  id: string;
+  name: string;
+  neighbourhood: string;
+  city: string;
+  bio: string;
+  verified: boolean;
+  safetyScore: number | null;
+  interests: string[];
+};
+export type QrToken = { token: string; ownerId: string; expiresAt: string };
+export type HostRequest = { planId: string; userId: string; name: string; title: string; status: string };

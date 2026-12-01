@@ -25,7 +25,7 @@ export async function enablePlanNotifications() {
       description: "Reminders for Nook activities you are approved to attend",
       importance: Notifications.AndroidImportance.HIGH,
       vibrationPattern: [0, 250, 150, 250],
-      lightColor: "#247064",
+      lightColor: "#F08A5D",
     });
   }
   const current = await Notifications.getPermissionsAsync();
@@ -45,7 +45,7 @@ export async function scheduleApprovedPlanReminder(plan: { id: string; title: st
     content: {
       title: `Upcoming: ${plan.title}`,
       body: `Starts in 2 hours near ${plan.area}. Confirm the public meeting point in Nook.`,
-      data: { planId: plan.id, screen: "My Plans" },
+      data: { planId: plan.id, screen: "My Trips" },
       sound: "default",
     },
     trigger: {

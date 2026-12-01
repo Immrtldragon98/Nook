@@ -10,9 +10,10 @@
     "ios": "expo run:ios",
     "build:android": "npx eas-cli build --platform android --profile production",
     "build:ios": "npx eas-cli build --platform ios --profile production",
-    "test": "node tests/mobile.test.mjs && node tests/database.test.mjs"
+    "test": "node tests/mobile.test.mjs && node tests/database.test.mjs && node tests/cozy-dusk.test.mjs"
   },
   "dependencies": {
+    "@expo/metro-runtime": "~57.0.15",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@supabase/supabase-js": "2.57.4",
     "expo": "^57.0.0",
@@ -25,15 +26,20 @@
     "expo-sqlite": "~57.0.3",
     "expo-status-bar": "^57.0.0",
     "expo-system-ui": "~57.0.4",
+    "lucide-react-native": "1.85.0",
     "qrcode-generator": "^1.4.4",
     "react": "19.2.3",
+    "react-dom": "19.2.3",
     "react-native": "0.86.3",
     "react-native-safe-area-context": "~5.7.0",
-    "react-native-url-polyfill": "3.0.0"
+    "react-native-svg": "15.15.4",
+    "react-native-url-polyfill": "3.0.0",
+    "react-native-web": "~0.21.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "0.5.16",
     "@types/react": "19.2.14",
+    "react-test-renderer": "^19.2.3",
     "typescript": "^5.9.0"
   }
 }
